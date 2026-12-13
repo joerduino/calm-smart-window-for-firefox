@@ -18,14 +18,21 @@ if [ -f "$PREF" ] && ! grep -q "smartwindow-tweaks.cfg" "$PREF"; then
   echo "$PREF already loads another AutoConfig script; nothing was changed. See \"Already using AutoConfig\" in README.md." >&2
   exit 1
 fi
+for f in "$RES"/defaults/pref/*.js; do
+  if [ -f "$f" ] && [ "$f" != "$PREF" ] && grep -q "general.config.filename" "$f"; then
+    echo "$f already loads another AutoConfig script; nothing was changed. See \"Already using AutoConfig\" in README.md." >&2
+    exit 1
+  fi
+done
 if [ ! -w "$RES" ]; then
   echo "No permission to write to $RES. Run it again with sudo: sudo sh install.sh" >&2
   exit 1
 fi
 
 mkdir -p "$RES/defaults/pref"
-cp "$HERE/autoconfig.js" "$PREF"
+# The script first, then the loader: a loader whose script is missing stops Firefox at startup.
 cp "$HERE/smartwindow-tweaks.cfg" "$RES/smartwindow-tweaks.cfg"
+cp "$HERE/autoconfig.js" "$PREF"
 
 echo "Calm Smart Window installed in $APP."
 if pgrep -x firefox >/dev/null 2>&1; then
