@@ -129,6 +129,7 @@ It uses **AutoConfig**, a Firefox feature for administrators: at startup, Firefo
 
 - **Checked automatically.** Besides installing it on Windows and macOS, [the checks](.github/workflows/checks.yml) confirm the script contacts no server outside the list in [What goes online](#what-goes-online).
 - **Read the script before you run it.** Anything installed this way can do anything Firefox can. It's one commented file: [`smartwindow-tweaks.cfg`](smartwindow-tweaks.cfg).
+- **On macOS it changes Firefox's own folder,** so Firefox's code signature no longer matches (`codesign --verify` reports it; Firefox runs normally). If the installer says "Operation not permitted", allow your terminal app in System Settings → Privacy & Security → App Management and run it again.
 - **Smart Window is new and changes often.** The script hooks into its internals. When a Firefox release changes one of them, that part stops working and the rest keeps going. Check this repository for updates.
 - **Not affiliated with Mozilla or Microsoft.**
 
