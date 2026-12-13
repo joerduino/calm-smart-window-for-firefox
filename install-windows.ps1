@@ -82,9 +82,20 @@ try {
       Write-Host "$pref already loads another AutoConfig script; nothing was changed. See ""Already using AutoConfig"" in README.md."
       Finish 1
     }
-    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $pref) | Out-Null
+    $prefDir = Split-Path -Parent $pref
+    if (Test-Path -LiteralPath $prefDir) {
+      $other = Get-ChildItem -LiteralPath $prefDir -Filter '*.js' | Where-Object {
+        $_.FullName -ne $pref -and (Select-String -LiteralPath $_.FullName -Pattern 'general.config.filename' -SimpleMatch -Quiet)
+      } | Select-Object -First 1
+      if ($other) {
+        Write-Host "$($other.FullName) already loads another AutoConfig script; nothing was changed. See ""Already using AutoConfig"" in README.md."
+        Finish 1
+      }
+    }
+    New-Item -ItemType Directory -Force -Path $prefDir | Out-Null
     # Firefox needs Unix line endings in autoconfig.js; a Git checkout on Windows may have turned them into CRLF.
-    foreach ($pair in @(@('autoconfig.js', $pref), @('smartwindow-tweaks.cfg', $cfg))) {
+    # The script first, then the loader: a loader whose script is missing stops Firefox at startup.
+    foreach ($pair in @(@('smartwindow-tweaks.cfg', $cfg), @('autoconfig.js', $pref))) {
       $text = [IO.File]::ReadAllText((Join-Path $PSScriptRoot $pair[0])) -replace "`r`n", "`n"
       [IO.File]::WriteAllText($pair[1], $text, (New-Object Text.UTF8Encoding $false))
     }
