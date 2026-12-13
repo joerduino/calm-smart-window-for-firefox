@@ -63,6 +63,30 @@ jobs:
           $found | Format-Table -AutoSize | Out-String -Width 220 | Write-Host
           if ($found | Where-Object Severity -eq 'Error') { exit 1 }
 
+      # GitHub's Windows machines come with their own AutoConfig script (local-settings.js). The installer must stop at
+      # it without changing anything; then that file is set aside so the rest of the job can test a real install.
+      - name: Stops at another AutoConfig script
+        shell: pwsh
+        run: |
+          $ff = Join-Path $env:ProgramFiles 'Mozilla Firefox'
+          $dir = Join-Path $ff 'defaults\pref'
+          if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+          $own = @(Get-ChildItem -LiteralPath $dir -Filter '*.js' | Where-Object {
+            Select-String -LiteralPath $_.FullName -Pattern 'general.config.filename' -SimpleMatch -Quiet
+          })
+          $made = $false
+          if (-not $own) {
+            $own = @(New-Item -Path (Join-Path $dir 'zz-other.js') -Value 'pref("general.config.filename", "other.cfg");' -Force)
+            $made = $true
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File install-windows.ps1
+          if ($LASTEXITCODE -ne 1) { Write-Error 'The installer did not stop at another AutoConfig script'; exit 1 }
+          if (Test-Path (Join-Path $ff 'smartwindow-tweaks.cfg')) { Write-Error 'The installer changed files anyway'; exit 1 }
+          foreach ($f in $own) {
+            if ($made) { Remove-Item -LiteralPath $f.FullName } else { Rename-Item -LiteralPath $f.FullName -NewName ($f.Name + '.off') }
+          }
+          exit 0
+
       - name: Install
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File install-windows.ps1
@@ -105,6 +129,15 @@ jobs:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
+
+      - name: Stops at another AutoConfig script
+        run: |
+          pref=/Applications/Firefox.app/Contents/Resources/defaults/pref
+          sudo mkdir -p "$pref"
+          echo 'pref("general.config.filename", "other.cfg");' | sudo tee "$pref/zz-other.js" >/dev/null
+          if sudo sh install.sh; then echo "::error::The installer did not stop at another AutoConfig script"; exit 1; fi
+          [ ! -e /Applications/Firefox.app/Contents/Resources/smartwindow-tweaks.cfg ] || { echo "::error::The installer changed files anyway"; exit 1; }
+          sudo rm "$pref/zz-other.js"
 
       - name: Install
         run: sudo sh install.sh
